@@ -8,4 +8,8 @@ export class AccountPage {
         this.page = page;
         this.heading = page.getByRole('heading', { name: 'My account' });
     }
+
+    async goto() {
+        await this.page.goto('/account');
+    }
 }
