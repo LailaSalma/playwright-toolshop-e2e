@@ -1,6 +1,8 @@
 import { test, expect } from '../fixtures/test-fixtures';
 
 test.describe('Login as customer to ToolShop', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
     test.beforeEach('Navigate to Login Page', async ({ loginPage }) => {
         await loginPage.goto();
         await expect(loginPage.heading).toBeVisible();

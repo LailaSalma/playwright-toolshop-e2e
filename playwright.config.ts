@@ -20,18 +20,34 @@ export default defineConfig({
 
   projects: [
     {
+      name: 'toolshop-setup',
+      testMatch: '**/tests/*.setup.ts',
+    },
+    {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { 
+        ...devices['Desktop Chrome'],
+        storageState: 'playwright/.auth/customer.json',
+      },
+      dependencies: ['toolshop-setup'],
     },
 
     {
       name: 'firefox',
-      use: { ...devices['Desktop Firefox'] },
+      use: { 
+        ...devices['Desktop Firefox'],
+        storageState: 'playwright/.auth/customer.json',
+      },
+      dependencies: ['toolshop-setup'],
     },
 
     {
       name: 'webkit',
-      use: { ...devices['Desktop Safari'] },
+      use: { 
+        ...devices['Desktop Safari'],
+        storageState: 'playwright/.auth/customer.json',
+      },
+      dependencies: ['toolshop-setup'],
     },
   ],
 });
