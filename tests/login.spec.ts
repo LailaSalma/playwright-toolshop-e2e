@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures/test-fixtures';
+import { customerCredentials } from '../config/env';
 
 test.describe('Login as customer to ToolShop', () => {
     test.use({ storageState: { cookies: [], origins: [] } });
@@ -9,7 +10,8 @@ test.describe('Login as customer to ToolShop', () => {
     });
 
     test('Login to ToolShop with valid customer credentials', async ({loginPage, accountPage}) => {
-        await loginPage.login('customer@practicesoftwaretesting.com', 'welcome01');
+        const { email, password } = customerCredentials();
+        await loginPage.login(email, password);
         await expect(accountPage.heading).toBeVisible();
     });
 });
