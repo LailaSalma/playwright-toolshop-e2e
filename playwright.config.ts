@@ -1,5 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 import dotenv from 'dotenv';
+import { toolshopBaseUrl } from './config/env';
 
 dotenv.config({ quiet: true });
 
@@ -14,7 +15,7 @@ export default defineConfig({
     : [['list'], ['html', { open: 'never' }]],
   use: {
     actionTimeout: 10_000,
-    baseURL: 'https://practicesoftwaretesting.com',
+    baseURL: toolshopBaseUrl(),
     testIdAttribute: 'data-test',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',

@@ -19,3 +19,18 @@ export function customerCredentials(): Credentials {
     password: requireEnv('TOOLSHOP_CUSTOMER_PASSWORD'),
   };
 }
+
+export function adminCredentials(): Credentials {
+  return {
+    email: requireEnv('TOOLSHOP_ADMIN_EMAIL'),
+    password: requireEnv('TOOLSHOP_ADMIN_PASSWORD'),
+  };
+}
+
+export function toolshopBaseUrl(): string {
+  return requireEnv('TOOLSHOP_BASE_URL');
+}
+
+export function toolshopApiUrl(): string {
+  return requireEnv('TOOLSHOP_API_URL');
+}

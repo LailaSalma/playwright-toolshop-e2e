@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect } from '@playwright/test';
 import { type NewUser } from '../data/user-factory';
+import { toolshopApiUrl } from '../config/env';
 
-export const API_URL = 'https://api.practicesoftwaretesting.com';
 
 export type Product = {
   id: string;
@@ -10,13 +10,15 @@ export type Product = {
 
 export class ToolshopApi {
   readonly request: APIRequestContext;
+  readonly apiUrl: string;
 
   constructor(request: APIRequestContext) {
     this.request = request;
+    this.apiUrl = toolshopApiUrl();
   }
 
   async login(email: string, password: string): Promise<string> {
-    const response = await this.request.post(`${API_URL}/users/login`, {
+    const response = await this.request.post(`${this.apiUrl}/users/login`, {
       data: { email, password },
     });
     expect(response.status()).toBe(200);
@@ -25,21 +27,21 @@ export class ToolshopApi {
   }
 
   async registerUser(user: NewUser): Promise<string> {
-    const response = await this.request.post(`${API_URL}/users/register`, { data: user });
+    const response = await this.request.post(`${this.apiUrl}/users/register`, { data: user });
     expect(response.status()).toBe(201);
     const registered = await response.json();
     return registered.id;
   }
 
   async deleteUser(userId: string, adminToken: string): Promise<void> {
-    const response = await this.request.delete(`${API_URL}/users/${userId}`, {
+    const response = await this.request.delete(`${this.apiUrl}/users/${userId}`, {
       headers: { Authorization: `Bearer ${adminToken}` },
     });
     expect(response.status()).toBe(204);
   }
 
   async getProducts(): Promise<{ data: Product[] }> {
-    const response = await this.request.get(`${API_URL}/products`);
+    const response = await this.request.get(`${this.apiUrl}/products`);
     expect(response.status()).toBe(200);
     return await response.json();
   }
@@ -51,7 +53,7 @@ export class ToolshopApi {
   }
 
   async addFavorite(productId: string, token: string): Promise<string> {
-    const response = await this.request.post(`${API_URL}/favorites`, { data: { product_id: productId }, 
+    const response = await this.request.post(`${this.apiUrl}/favorites`, { data: { product_id: productId }, 
         headers: { Authorization: `Bearer ${token}` } });
     
     // The API returns 201 Created (the OpenAPI docs say 200)
@@ -61,7 +63,7 @@ export class ToolshopApi {
   }
 
   async deleteFavorite(id: string, token: string) {
-    const response = await this.request.delete(`${API_URL}/favorites/${id}`, {
+    const response = await this.request.delete(`${this.apiUrl}/favorites/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(response.status()).toBe(204);

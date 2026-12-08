@@ -1,6 +1,7 @@
 import { test as base, expect } from './test-fixtures';
 import { buildUser, type NewUser } from '../data/user-factory';
 import { ToolshopApi } from '../api/toolshop-api';
+import { adminCredentials } from '../config/env';
 
 type CreatedUser = NewUser & { id: string };
 
@@ -19,6 +20,8 @@ export const test = base.extend<DataFixtures>({
   },
 
   newUser: async ({ toolshopApi }, use) => {
+    const admin = adminCredentials();
+
     // Setup: register a unique user through the API
     const user = buildUser();
     const id = await toolshopApi.registerUser(user);
@@ -26,7 +29,7 @@ export const test = base.extend<DataFixtures>({
     await use({ ...user, id });
 
     // Teardown: log in as admin through the API and delete the user
-    const adminToken = await toolshopApi.login('admin@practicesoftwaretesting.com', 'welcome01');
+    const adminToken = await toolshopApi.login(admin.email, admin.password);
     await toolshopApi.deleteUser(id, adminToken);
   },
 
