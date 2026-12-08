@@ -2,13 +2,14 @@
 
 End-to-end UI tests for [Practice Software Testing](https://practicesoftwaretesting.com/) ("Toolshop"), a public demo web shop with a REST API and several user roles. The framework is written in TypeScript with Playwright Test and runs on Chromium, Firefox and WebKit.
 
-> **Status: in progress.** The framework is being built in small pull requests. Configuration, page objects, custom fixtures, session reuse and API-based test data are in place, with login, account and favorites tests. Environment config, network mocking and CI are next (see [Roadmap](#roadmap)).
+> **Status: in progress.** The framework is being built in small pull requests. Configuration, page objects, custom fixtures, session reuse, API-based test data and environment config are in place, with login, account and favorites tests. Network mocking and CI are next (see [Roadmap](#roadmap)).
 
 ## Tech stack
 
 - [Playwright Test](https://playwright.dev/) (`@playwright/test` 1.65)
 - TypeScript
 - Node.js 22, 24 or 26 (the versions Playwright currently supports)
+- [dotenv](https://github.com/motdotla/dotenv) to load local settings from `.env`
 
 ## Project structure
 
@@ -16,6 +17,8 @@ End-to-end UI tests for [Practice Software Testing](https://practicesoftwaretest
 playwright-toolshop-e2e/
 ├── api/
 │   └── toolshop-api.ts      # ToolshopApi: one method per Toolshop API call used in setup and cleanup
+├── config/
+│   └── env.ts               # reads environment variables and fails fast when one is missing
 ├── data/
 │   └── user-factory.ts      # buildUser(): a complete, unique user for every call
 ├── fixtures/
@@ -31,7 +34,8 @@ playwright-toolshop-e2e/
 │   ├── account.spec.ts      # opens "My account" directly with the saved session
 │   └── favorites.spec.ts    # a fresh user sees a product favorited through the API
 ├── playwright/.auth/        # session files written at run time (git-ignored)
-├── playwright.config.ts     # base URL, test id attribute, projects, reporters
+├── .env.example             # template for .env: variable names and public demo values
+├── playwright.config.ts     # loads .env, base URL, test id attribute, projects, reporters
 └── package.json
 ```
 
@@ -48,6 +52,14 @@ npm ci
 npx playwright install --with-deps
 ```
 
+Create your local environment file from the template:
+
+```bash
+cp .env.example .env
+```
+
+`.env.example` holds the public demo accounts and addresses of practicesoftwaretesting.com, so the copy works as it is. `.env` is git-ignored and never committed. Without it, the run stops at once with `Missing environment variable ...`.
+
 Run the whole suite on all three browsers:
 
 ```bash
@@ -62,19 +74,38 @@ npx playwright test --ui                 # UI mode, for debugging
 npx playwright show-report               # open the last HTML report
 ```
 
-The tests run against the public site and its API (`https://api.practicesoftwaretesting.com`), so no local server is needed. They use the demo customer and admin accounts that the site publishes for practice, and they register throwaway users of their own.
+By default the tests run against the public site and its API, so no local server is needed. They use the demo customer and admin accounts that the site publishes for practice, and they register throwaway users of their own.
 
 ## Configuration
 
-All settings live in `playwright.config.ts`:
+### Environment variables
 
-- `baseURL` is `https://practicesoftwaretesting.com`, so tests navigate with relative paths such as `/auth/login`.
+Everything that differs between environments comes from environment variables. Locally they are loaded from `.env`; a variable that is already set in the shell wins over the file.
+
+| Variable | Used for | Value in `.env.example` |
+| --- | --- | --- |
+| `TOOLSHOP_BASE_URL` | the web UI, as Playwright's `baseURL` | `https://practicesoftwaretesting.com` |
+| `TOOLSHOP_API_URL` | the API client | `https://api.practicesoftwaretesting.com` |
+| `TOOLSHOP_CUSTOMER_EMAIL`, `TOOLSHOP_CUSTOMER_PASSWORD` | the customer login (setup project and login test) | public demo customer |
+| `TOOLSHOP_ADMIN_EMAIL`, `TOOLSHOP_ADMIN_PASSWORD` | deleting test users after each test | public demo admin |
+
+URLs are written without a trailing slash. To run against a local Docker copy of Toolshop, set `TOOLSHOP_BASE_URL` and `TOOLSHOP_API_URL` in `.env` to the local addresses (`http://localhost:4200` and `http://localhost:8091`). Change both together, so the UI and the API point at the same database.
+
+One-off overrides work from the shell without editing `.env`:
+
+```bash
+TOOLSHOP_BASE_URL=http://localhost:4200 TOOLSHOP_API_URL=http://localhost:8091 npx playwright test
+```
+
+### Playwright settings
+
+The remaining settings live in `playwright.config.ts`:
+
+- `baseURL` comes from `TOOLSHOP_BASE_URL`, so tests navigate with relative paths such as `/auth/login`.
 - `testIdAttribute` is `data-test`, which is the attribute the app uses. `getByTestId('email')` therefore finds `data-test="email"`.
 - The `toolshop-setup` project runs `tests/*.setup.ts` before anything else. The `chromium`, `firefox` and `webkit` projects depend on it and load the saved customer session from `playwright/.auth/customer.json` into every test.
 - Tests run fully parallel. On CI (`CI` set), the config forbids `test.only`, retries failed tests twice, and adds `dot` and `junit` reporters next to the HTML report.
 - Failure evidence: a screenshot on every failure, plus a trace and a video on the first retry.
-
-The API base URL is defined once, in `api/toolshop-api.ts`, because only the API client builds API URLs.
 
 ## Design decisions
 
@@ -92,6 +123,8 @@ The API base URL is defined once, in `api/toolshop-api.ts`, because only the API
 
 **API calls live in one client.** `ToolshopApi` has one method per call (`login`, `registerUser`, `deleteUser`, `findProduct`, `addFavorite`, `deleteFavorite`), so the fixtures read as setup, `use`, teardown, without URLs, headers or JSON handling. The client is handed out as the `toolshopApi` fixture, the same way page objects are. Unlike page objects, its methods check the response status. Those checks are not test expectations; they make sure setup really happened, so a failed setup stops the test with a clear status code instead of a confusing UI failure later. One known gap: if a fixture fails after creating data but before handing it to the test, its own cleanup does not run, and the data stays in the shared database.
 
+**Environment values come from the environment, and a missing one fails fast.** No URL or account is hardcoded, so the same code runs against the public site, a local Docker copy, or CI, where the values arrive as environment variables instead of a `.env` file. All variable names live in `config/env.ts`, behind small functions such as `customerCredentials()` and `toolshopApiUrl()`. There are no fallback values: a forgotten variable stops the run with its name in the error, instead of quietly testing the wrong environment. Each value is read where it is needed and when it is needed. `baseURL` is read while the config loads, because no test can run without it. Credentials and the API address are read inside fixtures and tests, so only the tests that need them fail. The `newUser` fixture reads the admin credentials before it registers the user, so a missing admin password stops the test before any data exists, instead of leaving an undeletable user behind.
+
 ## Roadmap
 
 - [x] Base configuration for three browsers
@@ -99,7 +132,7 @@ The API base URL is defined once, in `api/toolshop-api.ts`, because only the API
 - [x] Custom fixtures for page objects
 - [x] Log in once and reuse the stored session (storage state, one role per project)
 - [x] Create and clean up test data through the Toolshop API
-- [ ] Credentials and base URL from environment variables (`.env`)
+- [x] Credentials and URLs from environment variables (`.env`)
 - [ ] Network mocking for slow and failing backend responses
 - [ ] Tagged smoke and regression suites, visual and accessibility checks
 - [ ] GitHub Actions pipeline with sharding, report artifacts and a Docker run
