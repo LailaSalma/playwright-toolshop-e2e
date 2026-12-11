@@ -2,7 +2,7 @@
 
 End-to-end UI tests for [Practice Software Testing](https://practicesoftwaretesting.com/) ("Toolshop"), a public demo web shop with a REST API and several user roles. The framework is written in TypeScript with Playwright Test and runs on Chromium, Firefox and WebKit.
 
-> **Status: in progress.** The framework is being built in small pull requests. Configuration, page objects, custom fixtures, session reuse, API-based test data and environment config are in place, with login, account and favorites tests. Network mocking and CI are next (see [Roadmap](#roadmap)).
+> **Status: in progress.** The framework is being built in small pull requests. Configuration, page objects, custom fixtures, session reuse, API-based test data, environment config and network control are in place. The tests cover login, account, favorites, product sorting, and how the product list behaves when the API is slow, fails or sends unusual data. Tagged suites and CI are next (see [Roadmap](#roadmap)).
 
 ## Tech stack
 
@@ -24,15 +24,22 @@ playwright-toolshop-e2e/
 ├── fixtures/
 │   ├── test-fixtures.ts     # custom fixtures that hand page objects to tests
 │   └── data-fixtures.ts     # fixtures that create test data through the API and delete it afterwards
+├── mocks/
+│   └── product-mocks.ts     # changes, delays or breaks the browser's product requests for one test
 ├── pages/
 │   ├── login-page.ts        # LoginPage: locators and actions for /auth/login
 │   ├── account-page.ts      # AccountPage: the "My account" page at /account
-│   └── favorites-page.ts    # FavoritePage: the favorites list at /account/favorites
+│   ├── favorites-page.ts    # FavoritePage: the favorites list at /account/favorites
+│   └── products-page.ts     # ProductsPage: the product list on the home page, with sorting
 ├── tests/
 │   ├── toolshop.setup.ts    # logs in once as the customer and saves the session
 │   ├── login.spec.ts        # customer login through the form, starts as a guest
 │   ├── account.spec.ts      # opens "My account" directly with the saved session
-│   └── favorites.spec.ts    # a fresh user sees a product favorited through the API
+│   ├── favorites.spec.ts    # a fresh user sees a product favorited through the API
+│   ├── product-sorting.spec.ts  # the list shows exactly the products the API returned for a sort
+│   ├── product-stock.spec.ts    # every card is labelled when the API reports products out of stock
+│   ├── product-loading.spec.ts  # placeholders show while the API is slow, then the products replace them
+│   └── product-errors.spec.ts   # a lost connection to the API (known bug, see below)
 ├── playwright/.auth/        # session files written at run time (git-ignored)
 ├── .env.example             # template for .env: variable names and public demo values
 ├── playwright.config.ts     # loads .env, base URL, test id attribute, projects, reporters
@@ -115,15 +122,21 @@ The remaining settings live in `playwright.config.ts`:
 
 **Log in once per run, not once per test.** The setup project logs in through the form, waits until the "My account" page is showing, and saves the session to `playwright/.auth/customer.json`. Toolshop keeps the session token in localStorage, and Playwright's storage state saves it along with the cookies. Every browser project starts from that file, so a test that needs a logged-in customer goes straight to its page. Only `login.spec.ts` exercises the login form, and it clears the session so it starts as a guest. The account test fails when run without the session, so it passes because of the login and not because the page is public. The session file works like a password while it is valid, so `.gitignore` keeps `playwright/.auth/` out of the repo.
 
-**Locators follow a fixed priority.** Role and accessible name come first, then `data-test` ids, and CSS or XPath only as a last resort. Page headings use role and name because every Toolshop heading shares the same `data-test="page-title"` id, so a test id would not tell them apart.
+**Locators follow a fixed priority.** Role and accessible name come first, then `data-test` ids, and CSS or XPath only as a last resort. Page headings use role and name because every Toolshop heading shares the same `data-test="page-title"` id, so a test id would not tell them apart. The one CSS locator is `loadingCards` (`.card.skeleton`): the loading placeholders have no role, text or test id, so their styling class is the only handle.
 
-**No hard waits.** The suite relies on Playwright's auto-waiting and web-first assertions such as `toBeVisible()`. There is no `waitForTimeout` anywhere.
+**No hard waits.** The suite relies on Playwright's auto-waiting and web-first assertions such as `toBeVisible()`. There is no `waitForTimeout` anywhere. The only pause in the code is inside `delayProductQueries`, where it plays a slow server. The test itself still waits only through assertions that retry.
 
 **Tests create their own data through the API.** All visitors of the public site share one database, and the browser projects run in parallel. A test that relies on existing records, or on the shared customer account, can break whenever someone else changes them. Two browsers adding the same favorite for the same customer get a `409 Conflict`, for example. So each test that needs user data gets its own user. `buildUser()` returns a complete user with a random part in the email, password and last name. The `newUser` fixture registers that user through the API before the test and deletes it as admin afterwards. `favoriteProduct` depends on `newUser`, adds one favorite through the API and deletes it after the test. Playwright runs teardowns in reverse order, so the favorite is gone before the user is deleted, which the API requires. Setting up through the API takes one request instead of a walk through the registration form, and a broken registration page cannot fail unrelated tests.
 
 **API calls live in one client.** `ToolshopApi` has one method per call (`login`, `registerUser`, `deleteUser`, `findProduct`, `addFavorite`, `deleteFavorite`), so the fixtures read as setup, `use`, teardown, without URLs, headers or JSON handling. The client is handed out as the `toolshopApi` fixture, the same way page objects are. Unlike page objects, its methods check the response status. Those checks are not test expectations; they make sure setup really happened, so a failed setup stops the test with a clear status code instead of a confusing UI failure later. One known gap: if a fixture fails after creating data but before handing it to the test, its own cleanup does not run, and the data stays in the shared database.
 
 **Environment values come from the environment, and a missing one fails fast.** No URL or account is hardcoded, so the same code runs against the public site, a local Docker copy, or CI, where the values arrive as environment variables instead of a `.env` file. All variable names live in `config/env.ts`, behind small functions such as `customerCredentials()` and `toolshopApiUrl()`. There are no fallback values: a forgotten variable stops the run with its name in the error, instead of quietly testing the wrong environment. Each value is read where it is needed and when it is needed. `baseURL` is read while the config loads, because no test can run without it. Credentials and the API address are read inside fixtures and tests, so only the tests that need them fail. The `newUser` fixture reads the admin credentials before it registers the user, so a missing admin password stops the test before any data exists, instead of leaving an undeletable user behind.
+
+**Tests wait for the response their action caused.** `ProductsPage.sortBy()` starts listening before it selects the sort option, then returns the matching response to the spec. Toolshop sends product queries with the HTTP `QUERY` method and puts the parameters in the JSON body, and the first page load goes to the same `/products` address. So the match checks the method, the path and the `sort` value in the request body, and an earlier or unrelated response cannot satisfy it. The sort spec uses that response as the expected value: the cards must show exactly its product names, in its order. It checks the status and that the list is not empty first, because an empty response and an empty page would otherwise match.
+
+**Mocks change the network for one test, not the app.** `mocks/product-mocks.ts` intercepts the browser's product queries through `page.route`. A private helper, `routeProductQueries`, lets everything except `QUERY /products` through, so each mock only says what it does to the request: `markAllProductsOutOfStock` edits the real response, `delayProductQueries` holds the request for a set time before sending it on, and `abortProductQueries` cuts the connection. Editing a real response keeps every other field real, so a mock does not drift away from the API's actual format. Mocks are only used for states the shared database cannot produce on demand. The main flows, such as sorting, run against the real backend.
+
+**Known bugs are recorded as expected failures.** The error test describes the correct behaviour: when the connection to the product API is lost, an error message (an element with the `alert` role) appears. Toolshop's first product load has no error handling, so no message appears and the test fails. It is marked with `test.fail()` and a description of the bug, so the suite stays green while the bug exists, and Playwright reports the test the day it starts passing. Because `test.fail()` accepts any failure, the test is kept to one navigation and one assertion.
 
 ## Roadmap
 
@@ -133,7 +146,7 @@ The remaining settings live in `playwright.config.ts`:
 - [x] Log in once and reuse the stored session (storage state, one role per project)
 - [x] Create and clean up test data through the Toolshop API
 - [x] Credentials and URLs from environment variables (`.env`)
-- [ ] Network mocking for slow and failing backend responses
+- [x] Network control: waiting for responses, mocking, slow and failing backend responses
 - [ ] Tagged smoke and regression suites, visual and accessibility checks
 - [ ] GitHub Actions pipeline with sharding, report artifacts and a Docker run
 - [ ] ESLint, Prettier and type checking in CI
