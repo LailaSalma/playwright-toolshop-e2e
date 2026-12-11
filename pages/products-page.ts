@@ -4,11 +4,17 @@ export class ProductsPage {
   readonly page: Page;
   readonly sortInput: Locator;
   readonly productNames: Locator;
+  readonly outOfStockLabels: Locator;
+  readonly loadingCards: Locator;
+  readonly errorMessage: Locator;
 
   constructor(page: Page) {
     this.page = page;
     this.sortInput = page.getByRole('combobox', { name: 'sort' });
     this.productNames = page.getByTestId('product-name');
+    this.outOfStockLabels = page.getByTestId('out-of-stock');
+    this.loadingCards = page.locator('.card.skeleton');
+    this.errorMessage = page.getByRole('alert');
   }
 
   async goto(): Promise<void> {
