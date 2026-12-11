@@ -6,6 +6,7 @@ import { toolshopApiUrl } from '../config/env';
 export type Product = {
   id: string;
   name: string;
+  in_stock: boolean;
 };
 
 export type ProductList = { data: Product[] };
