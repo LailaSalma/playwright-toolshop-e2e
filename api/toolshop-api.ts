@@ -8,6 +8,8 @@ export type Product = {
   name: string;
 };
 
+export type ProductList = { data: Product[] };
+
 export class ToolshopApi {
   readonly request: APIRequestContext;
   readonly apiUrl: string;
@@ -40,7 +42,7 @@ export class ToolshopApi {
     expect(response.status()).toBe(204);
   }
 
-  async getProducts(): Promise<{ data: Product[] }> {
+  async getProducts(): Promise<ProductList> {
     const response = await this.request.get(`${this.apiUrl}/products`);
     expect(response.status()).toBe(200);
     return await response.json();
