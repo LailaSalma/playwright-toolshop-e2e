@@ -9,6 +9,10 @@ test.describe('Favorites for a fresh user', () => {
         await expect(accountPage.heading).toBeVisible();
 
         await favoritePage.goto();
-        await expect(favoritePage.productName).toHaveText(favoriteProduct.name);
+
+        const card = favoritePage.favoriteCard(favoriteProduct.name);
+        await expect(card.root).toBeVisible();
+        await expect(card.delete).toBeVisible();
+        await expect(card.name).toHaveText(favoriteProduct.name);
     });
 });
