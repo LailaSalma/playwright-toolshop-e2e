@@ -7,6 +7,7 @@ export class ProductsPage {
   readonly outOfStockLabels: Locator;
   readonly loadingCards: Locator;
   readonly errorMessage: Locator;
+  readonly filtersButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -15,11 +16,16 @@ export class ProductsPage {
     this.outOfStockLabels = page.getByTestId('out-of-stock');
     this.loadingCards = page.locator('.card.skeleton');
     this.errorMessage = page.getByRole('alert');
+    this.filtersButton = page.getByRole('button', { name: 'Filters' });
   }
 
   async goto(): Promise<void> {
     await this.page.goto('/');
     await this.productNames.first().waitFor();
+  }
+
+  async openFilters(): Promise<void> {
+    await this.filtersButton.click();
   }
 
   async sortBy(option: string): Promise<Response> {
