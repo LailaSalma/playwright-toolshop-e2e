@@ -6,6 +6,8 @@ dotenv.config({ quiet: true });
 
 const MOBILE_SPECS = '**/*.mobile.spec.ts';
 const VISUAL_SPECS = '**/*.visual.spec.ts';
+const A11Y_SPECS = '**/*.a11y.spec.ts';
+const SPECIAL_SPECS = [MOBILE_SPECS, VISUAL_SPECS, A11Y_SPECS];
 
 export default defineConfig({
   testDir: './tests',
@@ -33,7 +35,7 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
+      testIgnore: SPECIAL_SPECS,
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/customer.json',
@@ -42,7 +44,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
+      testIgnore: SPECIAL_SPECS,
       use: {
         ...devices['Desktop Firefox'],
         storageState: 'playwright/.auth/customer.json',
@@ -51,7 +53,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
+      testIgnore: SPECIAL_SPECS,
       use: {
         ...devices['Desktop Safari'],
         storageState: 'playwright/.auth/customer.json',
@@ -79,6 +81,11 @@ export default defineConfig({
     {
       name: 'visual',
       testMatch: VISUAL_SPECS,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'accessibility',
+      testMatch: A11Y_SPECS,
       use: { ...devices['Desktop Chrome'] },
     },
   ],
