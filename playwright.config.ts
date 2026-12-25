@@ -4,6 +4,8 @@ import { toolshopBaseUrl } from './config/env';
 
 dotenv.config({ quiet: true });
 
+const MOBILE_SPECS = '**/*.mobile.spec.ts';
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -30,26 +32,45 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      use: { 
+      testIgnore: MOBILE_SPECS,
+      use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/customer.json',
       },
       dependencies: ['toolshop-setup'],
     },
-
     {
       name: 'firefox',
-      use: { 
+      testIgnore: MOBILE_SPECS,
+      use: {
         ...devices['Desktop Firefox'],
         storageState: 'playwright/.auth/customer.json',
       },
       dependencies: ['toolshop-setup'],
     },
-
     {
       name: 'webkit',
-      use: { 
+      testIgnore: MOBILE_SPECS,
+      use: {
         ...devices['Desktop Safari'],
+        storageState: 'playwright/.auth/customer.json',
+      },
+      dependencies: ['toolshop-setup'],
+    },
+    {
+      name: 'mobile-chrome',
+      testMatch: MOBILE_SPECS,
+      use: {
+        ...devices['Pixel 7'],
+        storageState: 'playwright/.auth/customer.json',
+      },
+      dependencies: ['toolshop-setup'],
+    },
+    {
+      name: 'mobile-safari',
+      testMatch: MOBILE_SPECS,
+      use: {
+        ...devices['iPhone 15'],
         storageState: 'playwright/.auth/customer.json',
       },
       dependencies: ['toolshop-setup'],
