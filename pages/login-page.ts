@@ -6,6 +6,7 @@ export class LoginPage {
     readonly emailInput: Locator;
     readonly passwordInput: Locator;
     readonly loginButton: Locator;
+    readonly loginForm: Locator;
 
     constructor (page: Page) {
         this.page = page;
@@ -13,6 +14,7 @@ export class LoginPage {
         this.emailInput = page.getByTestId('email');
         this.passwordInput = page.getByTestId('password');
         this.loginButton = page.getByRole('button', {name: 'Login'});
+        this.loginForm = page.locator('.auth-form');
     }
 
     async goto() {
