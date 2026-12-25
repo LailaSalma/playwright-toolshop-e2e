@@ -5,6 +5,7 @@ import { toolshopBaseUrl } from './config/env';
 dotenv.config({ quiet: true });
 
 const MOBILE_SPECS = '**/*.mobile.spec.ts';
+const VISUAL_SPECS = '**/*.visual.spec.ts';
 
 export default defineConfig({
   testDir: './tests',
@@ -32,7 +33,7 @@ export default defineConfig({
     },
     {
       name: 'chromium',
-      testIgnore: MOBILE_SPECS,
+      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/customer.json',
@@ -41,7 +42,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testIgnore: MOBILE_SPECS,
+      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
       use: {
         ...devices['Desktop Firefox'],
         storageState: 'playwright/.auth/customer.json',
@@ -50,7 +51,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      testIgnore: MOBILE_SPECS,
+      testIgnore: [MOBILE_SPECS, VISUAL_SPECS],
       use: {
         ...devices['Desktop Safari'],
         storageState: 'playwright/.auth/customer.json',
@@ -74,6 +75,11 @@ export default defineConfig({
         storageState: 'playwright/.auth/customer.json',
       },
       dependencies: ['toolshop-setup'],
+    },
+    {
+      name: 'visual',
+      testMatch: VISUAL_SPECS,
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
 });
