@@ -13,7 +13,7 @@ export class LoginPage {
         this.heading = page.getByRole('heading', {name: 'Login'});
         this.emailInput = page.getByTestId('email');
         this.passwordInput = page.getByTestId('password');
-        this.loginButton = page.getByRole('button', {name: 'Login'});
+        this.loginButton = page.getByRole('button', {name: 'Sign me in'});
         this.loginForm = page.locator('.auth-form');
     }
 
