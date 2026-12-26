@@ -1,0 +1,74 @@
+name: Smoke tests
+
+on:
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Get Toolshop
+        uses: actions/checkout@v7
+        with:
+          repository: testsmith-io/practice-software-testing
+          ref: 296d0fb21366e36fa8feab0b1f1c6127ca1fe004
+          path: toolshop-app
+
+      - name: Start Toolshop
+        working-directory: toolshop-app
+        run: docker compose -f docker-compose.yml up -d mariadb laravel-api web angular-ui
+
+      - name: Prepare the API
+        working-directory: toolshop-app
+        run: |
+          docker compose -f docker-compose.yml exec -T -u root laravel-api composer install --no-dev --optimize-autoloader --ignore-platform-req=ext-ffi
+          docker compose -f docker-compose.yml exec -T -u root laravel-api chmod -R 777 storage bootstrap/cache
+
+      - name: Create the demo data
+        working-directory: toolshop-app
+        run: |
+          timeout 120 bash -c 'until docker compose -f docker-compose.yml exec -T mariadb mysqladmin ping -h localhost -u root -proot --silent; do sleep 2; done'
+          docker compose -f docker-compose.yml exec -T laravel-api php artisan migrate:refresh --seed
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Wait for the Toolshop UI
+        run: timeout 600 bash -c 'until curl -sf http://localhost:4200 > /dev/null; do sleep 5; done'
+
+      - name: Run the smoke test
+        env:
+          TOOLSHOP_BASE_URL: http://localhost:4200
+          TOOLSHOP_API_URL: http://localhost:8091
+          TOOLSHOP_ADMIN_EMAIL: ${{ vars.TOOLSHOP_ADMIN_EMAIL }}
+          TOOLSHOP_CUSTOMER_EMAIL: ${{ vars.TOOLSHOP_CUSTOMER_EMAIL }}
+          TOOLSHOP_ADMIN_PASSWORD: ${{ secrets.TOOLSHOP_ADMIN_PASSWORD }}
+          TOOLSHOP_CUSTOMER_PASSWORD: ${{ secrets.TOOLSHOP_CUSTOMER_PASSWORD }}
+          
+        run: npx playwright test --grep @smoke
+
+      - name: Upload the HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-report
+          path: playwright-report/
+          retention-days: 14
