@@ -1,5 +1,6 @@
-import { test, type Page } from '@playwright/test';
+import { type Page } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
+import { attachJson } from '../reporting/attach-json';
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
@@ -9,10 +10,7 @@ export async function findViolations(page: Page, scope = 'html'): Promise<string
     .withTags(WCAG_TAGS)
     .analyze();
 
-  await test.info().attach('axe-violations.json', {
-    body: JSON.stringify(results.violations, null, 2),
-    contentType: 'application/json',
-  });
+  await attachJson('axe-violations.json', results.violations);
 
   return results.violations.map((violation) => `${violation.id} (${violation.nodes.length})`);
 }
